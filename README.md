@@ -134,6 +134,13 @@ The API will be available at **http://localhost:8081** (health check: `/api/heal
 
 **Demo mode:** if the `transactions` collection is empty, or MongoDB is not reachable, the backend serves generated demo data. The real dataset (5 GB CSV, 15 M rows) is **not** part of the repository. To use real data, load a `transactions` collection into `fraudwatch_bigdata` with the fields `transaction_id`, `customer_id`, `segment`, `customer_type`, `is_fraud`, `transaction_amount`, `transaction_amount_bin`, `avg_amount_deviation_sigma` and `timestamp`. Prediction history needs a running MongoDB (`prediction_history` collection).
 
+**Loading the real data:** ask the project owner for the export file `transactions.jsonl.gz` (about 247 MB, 10.5 M transactions), then, with MongoDB running:
+```bash
+pip install pymongo
+python scripts/import_transactions.py transactions.jsonl.gz     # add --limit 500000 for a quick test
+```
+Restart the backend afterwards (it remembers the "empty database" state at startup).
+
 ---
 
 ### Frontend Setup
