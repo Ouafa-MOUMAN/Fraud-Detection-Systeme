@@ -1,84 +1,215 @@
-# FraudWatch — détection de fraude bancaire
+# FraudWatch — Banking Transaction Fraud Detection System
 
-Application de supervision de transactions bancaires : dashboard, liste des transactions,
-analyse de fraude par modèle Random Forest et historique des prédictions.
+A full-stack application for real-time monitoring and detection of fraudulent banking transactions.  
+Built with **Spring Boot** (backend), **React + TypeScript** (frontend) and a **FastAPI** machine-learning service (Random Forest) for fraud prediction.
 
-| Composant | Technologie | Port |
-|---|---|---|
-| `frontend/` | React 19, TypeScript, Vite, MUI | 3000 |
-| `backend/` | Spring Boot 3.2 (Java 17+), Spring Data MongoDB | 8081 |
-| `ml-service/` | FastAPI, scikit-learn (Random Forest) | 8000 |
-| Base de données | MongoDB (`fraudwatch_bigdata`) | 27017 |
+---
 
-## Prérequis
+## Table of Contents
 
-- Java 17 ou plus (Maven est fourni par `mvnw`)
-- Node.js 18 ou plus
-- Python 3.10 ou plus
-- MongoDB (facultatif, voir « Mode démo »)
+- [Overview](#overview)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Backend Setup](#backend-setup)
+  - [Frontend Setup](#frontend-setup)
+- [Configuration](#configuration)
+- [Features](#features)
+- [API Endpoints](#api-endpoints)
+- [Screenshots](#screenshots)
+- [License](#license)
 
-## Lancer le projet
+---
 
-Ouvrir un terminal par service, depuis la racine du projet.
+## Overview
 
-**1. MongoDB** (si installé) : le démarrer sur `localhost:27017`.
+FraudWatch is a banking transaction monitoring system that analyses transactions in real time, flags suspicious activity, and provides a rich dashboard for fraud analysts. When the `transactions` collection is empty (or MongoDB is not running), the backend switches to a **demo mode** with generated data so you can explore the UI immediately.
 
-**2. Service ML**
+---
+
+## Tech Stack
+
+### Backend
+| Technology | Version |
+|---|---|
+| Java | 17 |
+| Spring Boot | 3.2.5 |
+| Spring Data MongoDB | — |
+| Spring Security | — |
+| Lombok | — |
+| Maven | 3.9 (provided by `mvnw`) |
+
+### Frontend
+| Technology | Version |
+|---|---|
+| React | 19 |
+| TypeScript | 6 |
+| Vite | 8 |
+| Material UI (MUI) | 9 |
+| Recharts | 3 |
+| React Router | 7 |
+| Axios | 1 |
+| React Hook Form + Zod | — |
+
+### ML service
+| Technology | Version |
+|---|---|
+| Python | 3.10+ |
+| FastAPI + Uvicorn | 0.115 / 0.30 |
+| scikit-learn | 1.6.1 (pinned: the model was trained with it) |
+
+### Database
+- **MongoDB** (local or remote via URI), database `fraudwatch_bigdata`
+
+---
+
+## Project Structure
+
+```
+Fraud-Detection-Systeme/
+├── backend/                         # Spring Boot application
+│   ├── src/main/java/com/fraudwatch/backend/
+│   │   ├── config/                  # CORS, Security, MongoDB, Demo data
+│   │   ├── controller/              # REST controllers
+│   │   ├── document/                # MongoDB documents
+│   │   ├── dto/                     # Data Transfer Objects
+│   │   ├── exception/               # Global exception handling
+│   │   ├── mapper/                  # DTO ↔ Document mappers
+│   │   ├── repository/              # MongoDB repositories
+│   │   └── service/                 # Business logic
+│   └── src/main/resources/
+│       └── application.properties
+│
+├── ml-service/                      # FastAPI prediction service (Random Forest)
+│   ├── main.py
+│   ├── random_forest_fraud.pkl
+│   └── requirements.txt
+│
+└── frontend/                        # React + TypeScript application
+    ├── src/
+    │   ├── components/
+    │   ├── pages/
+    │   ├── services/
+    │   └── ...
+    ├── index.html
+    ├── vite.config.ts
+    └── package.json
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Java 17+** (Maven is provided by the `mvnw` wrapper)
+- **Python 3.10+** (ML service)
+- **Node.js 18+** and **npm**
+- **MongoDB** running locally on port `27017`, or a remote MongoDB URI
+
+---
+
+### ML Service Setup
+
 ```bash
 cd ml-service
 pip install -r requirements.txt
 python -m uvicorn main:app --port 8000
 ```
-La version de scikit-learn (1.6.1) est imposée : le modèle `random_forest_fraud.pkl` a été
-entraîné avec elle.
 
-**3. Backend**
+### Backend Setup
+
 ```bash
 cd backend
-./mvnw spring-boot:run        # Windows : mvnw.cmd spring-boot:run
-```
-Vérification : http://localhost:8081/api/health
 
-**4. Frontend**
+# (Optional) set environment variables
+export SPRING_DATA_MONGODB_URI="mongodb://localhost:27017/fraudwatch_bigdata"   # PowerShell: $env:SPRING_DATA_MONGODB_URI = "..."
+
+# Build and run (Windows: mvnw.cmd spring-boot:run)
+./mvnw spring-boot:run
+```
+
+The API will be available at **http://localhost:8081** (health check: `/api/health`).
+
+**Demo mode:** if the `transactions` collection is empty, or MongoDB is not reachable, the backend serves generated demo data. The real dataset (5 GB CSV, 15 M rows) is **not** part of the repository. To use real data, load a `transactions` collection into `fraudwatch_bigdata` with the fields `transaction_id`, `customer_id`, `segment`, `customer_type`, `is_fraud`, `transaction_amount`, `transaction_amount_bin`, `avg_amount_deviation_sigma` and `timestamp`. Prediction history needs a running MongoDB (`prediction_history` collection).
+
+---
+
+### Frontend Setup
+
 ```bash
 cd frontend
+
+# Install dependencies
 npm install
+
+# Copy the example env file and adjust if needed
+cp .env.example .env
+
+# Start the dev server
 npm run dev
 ```
-Ouvrir http://localhost:3000
 
-## Mode démo et vraies données
+The app will be available at **http://localhost:3000**.
 
-Le dataset n'est **pas** dans le dépôt (CSV de 5 Go, 15 millions de lignes).
-
-- Si la collection `transactions` est vide, ou si MongoDB n'est pas lancé, le backend passe
-  automatiquement en **mode démo** et affiche des données fictives. Tout le reste fonctionne.
-- Pour utiliser de vraies données, importer dans la base `fraudwatch_bigdata` une collection
-  `transactions` avec les champs `transaction_id`, `customer_id`, `segment`, `customer_type`,
-  `is_fraud`, `transaction_amount`, `transaction_amount_bin`, `avg_amount_deviation_sigma`
-  et `timestamp`.
-- L'historique des prédictions est stocké dans la collection `prediction_history` ; il demande un
-  MongoDB qui tourne.
+---
 
 ## Configuration
 
-| Variable | Rôle | Défaut |
+### Backend — `application.properties`
+
+| Property | Default | Description |
 |---|---|---|
-| `SPRING_DATA_MONGODB_URI` | URI MongoDB du backend | `mongodb://localhost:27017/fraudwatch_bigdata` |
-| `VITE_API_BASE_URL` (dans `frontend/.env`) | URL du backend | `http://localhost:8081` |
-| `ml.service.url` (`application.properties`) | URL du service ML | `http://localhost:8000` |
+| `server.port` | `8081` | HTTP port |
+| `SPRING_DATA_MONGODB_URI` | `mongodb://localhost:27017/fraudwatch_bigdata` | MongoDB connection URI |
+| `SECURITY_PASSWORD` | `changeme` | Spring Security password for the `admin` user |
+| `app.demo-mode.enabled` | `true` | Serve demo data when the `transactions` collection is empty |
+| `ml.service.url` | `http://localhost:8000` | URL of the ML service |
+| `app.cors.allowed-origins` | `http://localhost:3000,http://localhost:5173` | Allowed CORS origins |
 
-## Tests
+### Frontend — `.env`
 
-```bash
-cd backend && ./mvnw test
-cd frontend && npm run build
+```env
+VITE_API_BASE_URL=http://localhost:8081
 ```
 
-## Structure
+---
 
-```
-backend/      API REST (contrôleurs, services, accès MongoDB)
-frontend/     interface React
-ml-service/   API de prédiction (modèle Random Forest)
-```
+## Features
+
+- 📊 **Dashboard** — KPI summary cards (total transactions, fraud rate, flagged amounts)
+- 🔍 **Transaction explorer** — paginated, filterable, sortable transaction list
+- 🚨 **Fraud detection** — real-time flagging with risk scoring
+- 📈 **Trend charts** — time-series fraud trend visualization (Recharts)
+- 🥧 **Distribution charts** — fraud type breakdown
+- 🖥️ **Monitoring** — system health and processing status
+- 🔐 **Security** — Spring Security with configurable credentials
+- 🤖 **Fraud prediction** — Random Forest model behind a FastAPI service, with prediction history and feature importance
+- 🌱 **Demo mode** — generated data when the database is empty
+
+---
+
+## API Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/dashboard/summary` | Global KPI summary |
+| `GET` | `/api/dashboard/transaction-trends` | Fraud trend over time |
+| `GET` | `/api/dashboard/fraud-distribution` | Fraud type distribution |
+| `GET` | `/api/dashboard/segment-stats` | Fraud statistics per customer segment |
+| `GET` | `/api/dashboard/amount-bin-stats` | Fraud statistics per amount bin |
+| `GET` | `/api/ml/status` | ML service status |
+| `POST` | `/api/ml/predict` | Fraud prediction for one transaction |
+| `POST` | `/api/predict` | Fraud prediction, saved to the history |
+| `GET` | `/api/predict/history` | Prediction history (`/history/stats` for aggregates) |
+| `GET` | `/api/transactions` | Paginated transaction list (filterable) |
+| `GET` | `/api/transactions/{id}` | Transaction detail |
+| `GET` | `/api/monitoring/status` | System monitoring status |
+| `GET` | `/api/health` | Health check |
+
+---
+
+## License
+
+This project is for educational and demonstration purposes.
