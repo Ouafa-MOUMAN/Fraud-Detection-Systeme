@@ -3,7 +3,6 @@ package com.fraudwatch.backend.controller;
 import com.fraudwatch.backend.config.SecurityConfig;
 import com.fraudwatch.backend.config.CorsConfig;
 import com.fraudwatch.backend.dto.PagedResponseDto;
-import com.fraudwatch.backend.controller.HealthController;
 import com.fraudwatch.backend.dto.TransactionDetailDto;
 import com.fraudwatch.backend.dto.TransactionDto;
 import com.fraudwatch.backend.exception.GlobalExceptionHandler;
@@ -39,7 +38,7 @@ class TransactionControllerTest {
     @Test
     void getTransactions_returns200_withValidParams() throws Exception {
         TransactionDto dto = new TransactionDto();
-        dto.setTransactionId(3000000L);
+        dto.setTransactionId("TXN_0_0000001");
         dto.setTransactionAmt(100.0);
 
         PagedResponseDto<TransactionDto> paged = new PagedResponseDto<>(
@@ -61,7 +60,7 @@ class TransactionControllerTest {
     void getTransactions_returns400_whenSizeExceedsMax() throws Exception {
         mockMvc.perform(get("/api/transactions")
                         .param("page", "0")
-                        .param("size", "200") // exceeds limit of 100
+                        .param("size", "200")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
@@ -78,23 +77,23 @@ class TransactionControllerTest {
     @Test
     void getById_returns200_whenTransactionExists() throws Exception {
         TransactionDetailDto detail = new TransactionDetailDto();
-        detail.setTransactionId(3000000L);
+        detail.setTransactionId("TXN_0_0000001");
         detail.setTransactionAmt(150.0);
 
-        when(transactionService.getById(3000000L)).thenReturn(detail);
+        when(transactionService.getById("TXN_0_0000001")).thenReturn(detail);
 
-        mockMvc.perform(get("/api/transactions/3000000")
+        mockMvc.perform(get("/api/transactions/TXN_0_0000001")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.transactionId").value(3000000));
+                .andExpect(jsonPath("$.transactionId").value("TXN_0_0000001"));
     }
 
     @Test
     void getById_returns404_whenTransactionNotFound() throws Exception {
-        when(transactionService.getById(99999L))
-                .thenThrow(new ResourceNotFoundException("Transaction", 99999L));
+        when(transactionService.getById("TXN_UNKNOWN"))
+                .thenThrow(new ResourceNotFoundException("Transaction not found: TXN_UNKNOWN"));
 
-        mockMvc.perform(get("/api/transactions/99999")
+        mockMvc.perform(get("/api/transactions/TXN_UNKNOWN")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));

@@ -12,19 +12,16 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Random;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Component
 public class DemoDataGenerator {
 
     private static final int DEMO_COUNT = 500;
-    private static final String[] PRODUCT_CODES = {"W", "H", "C", "S", "R"};
-    private static final String[] CARD_TYPES = {"visa", "mastercard", "american express", "discover"};
-    private static final String[] EMAIL_DOMAINS = {"gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "protonmail.com"};
+    private static final String[] SEGMENTS      = {"A_established", "B_premium", "C_new", "D_corporate"};
+    private static final String[] CUSTOMER_TYPES = {"customer_based", "global"};
+    private static final String[] AMOUNT_BINS    = {"low", "medium", "high", "very_high"};
 
     private final List<Transaction> demoTransactions;
     private final Instant bootTime;
@@ -34,62 +31,47 @@ public class DemoDataGenerator {
         this.demoTransactions = Collections.unmodifiableList(generateTransactions(DEMO_COUNT));
     }
 
-    /**
-     * Returns the pre-generated list of demo transactions.
-     */
     public List<Transaction> getDemoTransactions() {
         return demoTransactions;
     }
 
-    /**
-     * Generates a fixed set of demo transactions using a seeded Random for reproducibility.
-     */
     public List<Transaction> generateTransactions(int count) {
         Random rng = new Random(42L);
         List<Transaction> transactions = new ArrayList<>(count);
-        long nowSeconds = bootTime.getEpochSecond();
         long thirtyDaysSeconds = 30L * 24 * 3600;
 
         for (int i = 0; i < count; i++) {
             Transaction t = new Transaction();
             t.setId("demo-" + (i + 1));
-            t.setTransactionId(3000000L + i);
+            t.setTransactionId("TXN_DEMO_" + String.format("%07d", i + 1));
+            t.setCustomerId("CUST_DEMO_" + String.format("%07d", rng.nextInt(10000)));
+            t.setSegment(SEGMENTS[rng.nextInt(SEGMENTS.length)]);
+            t.setCustomerType(CUSTOMER_TYPES[rng.nextInt(CUSTOMER_TYPES.length)]);
 
-            // TransactionDT: seconds offset spread over last 30 days
-            long dtOffset = (long) (rng.nextDouble() * thirtyDaysSeconds);
-            t.setTransactionDT(dtOffset);
-
-            // Log-normal amount: realistic transaction distribution
+            // Montant log-normal réaliste
             double logNormal = Math.exp(rng.nextGaussian() * 1.5 + 4.0);
-            t.setTransactionAmt(Math.round(logNormal * 100.0) / 100.0);
+            double amount = Math.round(logNormal * 100.0) / 100.0;
+            t.setTransactionAmount(amount);
+            t.setTransactionAmountBin(amount < 50 ? "low" : amount < 200 ? "medium" : amount < 1000 ? "high" : "very_high");
+            t.setAvgAmountDeviationSigma(Math.round(rng.nextGaussian() * 100.0) / 100.0);
 
-            t.setProductCD(PRODUCT_CODES[rng.nextInt(PRODUCT_CODES.length)]);
-            t.setCard4(CARD_TYPES[rng.nextInt(CARD_TYPES.length)]);
-            t.setCard6(rng.nextBoolean() ? "credit" : "debit");
-            t.setPEmaildomain(EMAIL_DOMAINS[rng.nextInt(EMAIL_DOMAINS.length)]);
-            t.setREmaildomain(rng.nextDouble() < 0.7 ? EMAIL_DOMAINS[rng.nextInt(EMAIL_DOMAINS.length)] : null);
+            // Timestamp sur les 30 derniers jours
+            long offsetSec = (long)(rng.nextDouble() * thirtyDaysSeconds);
+            t.setTimestamp(bootTime.minusSeconds(thirtyDaysSeconds).plusSeconds(offsetSec));
 
-            // 10% fraud rate
+            // 10% fraude
             t.setIsFraud(rng.nextDouble() < 0.10 ? 1 : 0);
-            t.setImportedAt(bootTime);
-
             transactions.add(t);
         }
         return transactions;
     }
 
-    /**
-     * Computes dashboard summary from demo data in-memory (acceptable: small fixed dataset).
-     */
     public DashboardSummaryDto generateSummary() {
         long total = demoTransactions.size();
-        long fraudCount = demoTransactions.stream().filter(t -> Integer.valueOf(1).equals(t.getIsFraud())).count();
-        long legitCount = demoTransactions.stream().filter(t -> Integer.valueOf(0).equals(t.getIsFraud())).count();
-        double totalAmt = demoTransactions.stream()
-                .mapToDouble(t -> t.getTransactionAmt() != null ? t.getTransactionAmt() : 0.0)
-                .sum();
-        // "Recent" = last 24 h of the 30-day range (~1/30th of total)
-        long recentCount = total / 30;
+        long fraudCount  = demoTransactions.stream().filter(t -> Integer.valueOf(1).equals(t.getIsFraud())).count();
+        long legitCount  = demoTransactions.stream().filter(t -> Integer.valueOf(0).equals(t.getIsFraud())).count();
+        double totalAmt  = demoTransactions.stream()
+                .mapToDouble(t -> t.getTransactionAmount() != null ? t.getTransactionAmount() : 0.0).sum();
 
         DashboardSummaryDto dto = new DashboardSummaryDto();
         dto.setTotalTransactions(total);
@@ -97,17 +79,14 @@ public class DemoDataGenerator {
         dto.setLegitimateCount(legitCount);
         dto.setFraudRate(total > 0 ? (double) fraudCount / total * 100.0 : 0.0);
         dto.setTotalAmount(Math.round(totalAmt * 100.0) / 100.0);
-        dto.setRecentCount(recentCount);
+        dto.setRecentCount(total / 30);
         dto.setDemoMode(true);
         return dto;
     }
 
-    /**
-     * Computes fraud distribution from demo data.
-     */
     public FraudDistributionDto generateFraudDistribution() {
-        long fraudCount = demoTransactions.stream().filter(t -> Integer.valueOf(1).equals(t.getIsFraud())).count();
-        long legitCount = demoTransactions.stream().filter(t -> Integer.valueOf(0).equals(t.getIsFraud())).count();
+        long fraudCount   = demoTransactions.stream().filter(t -> Integer.valueOf(1).equals(t.getIsFraud())).count();
+        long legitCount   = demoTransactions.stream().filter(t -> Integer.valueOf(0).equals(t.getIsFraud())).count();
         long unknownCount = demoTransactions.stream().filter(t -> t.getIsFraud() == null).count();
         long labeled = fraudCount + legitCount;
 
@@ -120,9 +99,6 @@ public class DemoDataGenerator {
         return dto;
     }
 
-    /**
-     * Generates trend data split across buckets (24 for hourly, 30 for daily).
-     */
     public List<TrendDataDto> generateTrends(String period) {
         int buckets = "hourly".equalsIgnoreCase(period) ? 24 : 30;
         String labelPrefix = "hourly".equalsIgnoreCase(period) ? "H" : "D";
@@ -142,22 +118,14 @@ public class DemoDataGenerator {
         return trends;
     }
 
-    /**
-     * Applies filter and pagination to demo transactions in-memory.
-     */
     public Page<Transaction> pageTransactions(TransactionFilterDto filter, Pageable pageable) {
         List<Transaction> filtered = demoTransactions.stream()
                 .filter(t -> {
-                    if (filter.getMinAmt() != null && (t.getTransactionAmt() == null || t.getTransactionAmt() < filter.getMinAmt())) return false;
-                    if (filter.getMaxAmt() != null && (t.getTransactionAmt() == null || t.getTransactionAmt() > filter.getMaxAmt())) return false;
+                    if (filter.getMinAmt() != null && (t.getTransactionAmount() == null || t.getTransactionAmount() < filter.getMinAmt())) return false;
+                    if (filter.getMaxAmt() != null && (t.getTransactionAmount() == null || t.getTransactionAmount() > filter.getMaxAmt())) return false;
                     if (filter.getIsFraud() != null && !filter.getIsFraud().equals(t.getIsFraud())) return false;
                     if (filter.getTransactionId() != null && !filter.getTransactionId().isBlank()) {
-                        try {
-                            long searchId = Long.parseLong(filter.getTransactionId().trim());
-                            if (t.getTransactionId() == null || searchId != t.getTransactionId()) return false;
-                        } catch (NumberFormatException e) {
-                            return false;
-                        }
+                        if (!filter.getTransactionId().trim().equals(t.getTransactionId())) return false;
                     }
                     return true;
                 })

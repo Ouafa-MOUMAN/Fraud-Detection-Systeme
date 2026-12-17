@@ -7,5 +7,5 @@ import java.util.Optional;
 
 public interface TransactionRepository extends MongoRepository<Transaction, String>, TransactionRepositoryCustom {
 
-    Optional<Transaction> findByTransactionId(Long transactionId);
+    Optional<Transaction> findByTransactionId(String transactionId);
 }

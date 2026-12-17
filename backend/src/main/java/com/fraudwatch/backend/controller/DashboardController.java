@@ -1,9 +1,8 @@
 package com.fraudwatch.backend.controller;
 
-import com.fraudwatch.backend.dto.DashboardSummaryDto;
-import com.fraudwatch.backend.dto.FraudDistributionDto;
-import com.fraudwatch.backend.dto.TrendDataDto;
+import com.fraudwatch.backend.dto.*;
 import com.fraudwatch.backend.service.DashboardService;
+import com.fraudwatch.backend.service.StatisticsService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,9 +13,11 @@ import java.util.List;
 public class DashboardController {
 
     private final DashboardService dashboardService;
+    private final StatisticsService statisticsService;
 
-    public DashboardController(DashboardService dashboardService) {
+    public DashboardController(DashboardService dashboardService, StatisticsService statisticsService) {
         this.dashboardService = dashboardService;
+        this.statisticsService = statisticsService;
     }
 
     @GetMapping("/summary")
@@ -33,5 +34,17 @@ public class DashboardController {
     @GetMapping("/fraud-distribution")
     public ResponseEntity<FraudDistributionDto> getFraudDistribution() {
         return ResponseEntity.ok(dashboardService.getFraudDistribution());
+    }
+
+    /** Stats par segment client : total, fraudes, taux */
+    @GetMapping("/segment-stats")
+    public ResponseEntity<List<SegmentStatsDto>> getSegmentStats() {
+        return ResponseEntity.ok(statisticsService.getSegmentStats());
+    }
+
+    /** Stats par tranche de montant : low / medium / high / very_high */
+    @GetMapping("/amount-bin-stats")
+    public ResponseEntity<List<AmountBinStatsDto>> getAmountBinStats() {
+        return ResponseEntity.ok(statisticsService.getAmountBinStats());
     }
 }

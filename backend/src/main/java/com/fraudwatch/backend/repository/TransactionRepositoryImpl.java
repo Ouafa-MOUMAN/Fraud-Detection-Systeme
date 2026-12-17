@@ -14,8 +14,9 @@ import java.util.Set;
 
 public class TransactionRepositoryImpl implements TransactionRepositoryCustom {
 
+    // Noms réels des champs dans MongoDB (snake_case)
     private static final Set<String> ALLOWED_SORT_FIELDS =
-            Set.of("transactionDT", "transactionAmt", "transactionId", "isFraud");
+            Set.of("timestamp", "transaction_amount", "transaction_id", "is_fraud");
 
     private final MongoTemplate mongoTemplate;
 
@@ -26,9 +27,18 @@ public class TransactionRepositoryImpl implements TransactionRepositoryCustom {
     @Override
     public Page<Transaction> findWithFilters(TransactionFilterDto filter, Pageable pageable) {
         Query query = buildQuery(filter);
-        Query countQuery = buildQuery(filter);
 
-        long total = mongoTemplate.count(countQuery, Transaction.class);
+        // Utilise estimatedCount si aucun filtre actif (beaucoup plus rapide sur gros volumes)
+        long total;
+        boolean hasFilters = filter.getMinAmt() != null || filter.getMaxAmt() != null
+                || filter.getIsFraud() != null
+                || (filter.getTransactionId() != null && !filter.getTransactionId().isBlank());
+
+        if (hasFilters) {
+            total = mongoTemplate.count(buildQuery(filter), Transaction.class);
+        } else {
+            total = mongoTemplate.estimatedCount(Transaction.class);
+        }
 
         Sort sort = buildSort(filter);
         query.with(PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort));
@@ -40,10 +50,8 @@ public class TransactionRepositoryImpl implements TransactionRepositoryCustom {
     @Override
     public List<Transaction> findForExport(TransactionFilterDto filter) {
         Query query = buildQuery(filter);
-        // Cap export at 10,000 rows
         query.limit(10000);
-        Sort sort = buildSort(filter);
-        query.with(sort);
+        query.with(buildSort(filter));
         return mongoTemplate.find(query, Transaction.class);
     }
 
@@ -51,22 +59,17 @@ public class TransactionRepositoryImpl implements TransactionRepositoryCustom {
         List<Criteria> criteriaList = new ArrayList<>();
 
         if (filter.getMinAmt() != null) {
-            criteriaList.add(Criteria.where("transactionAmt").gte(filter.getMinAmt()));
+            criteriaList.add(Criteria.where("transaction_amount").gte(filter.getMinAmt()));
         }
         if (filter.getMaxAmt() != null) {
-            criteriaList.add(Criteria.where("transactionAmt").lte(filter.getMaxAmt()));
+            criteriaList.add(Criteria.where("transaction_amount").lte(filter.getMaxAmt()));
         }
         if (filter.getIsFraud() != null) {
-            criteriaList.add(Criteria.where("isFraud").is(filter.getIsFraud()));
+            criteriaList.add(Criteria.where("is_fraud").is(filter.getIsFraud()));
         }
         if (filter.getTransactionId() != null && !filter.getTransactionId().isBlank()) {
-            try {
-                long txId = Long.parseLong(filter.getTransactionId().trim());
-                criteriaList.add(Criteria.where("transactionId").is(txId));
-            } catch (NumberFormatException e) {
-                // Invalid transactionId format — return no results
-                criteriaList.add(Criteria.where("transactionId").is(-1L));
-            }
+            // transaction_id est une String dans ce dataset (ex: "TXN_0_0000001")
+            criteriaList.add(Criteria.where("transaction_id").is(filter.getTransactionId().trim()));
         }
 
         Query query = new Query();
@@ -77,14 +80,22 @@ public class TransactionRepositoryImpl implements TransactionRepositoryCustom {
     }
 
     private Sort buildSort(TransactionFilterDto filter) {
-        String sortBy = filter.getSortBy() != null ? filter.getSortBy() : "transactionDT";
-        if (!ALLOWED_SORT_FIELDS.contains(sortBy)) {
-            throw new InvalidFilterException(
-                "Invalid sortBy field: '" + sortBy + "'. Allowed: " + ALLOWED_SORT_FIELDS);
-        }
+        // Mapper les noms de tri frontend → noms réels MongoDB
+        String sortBy = mapSortField(filter.getSortBy());
         Sort.Direction direction = "ASC".equalsIgnoreCase(filter.getSortDir())
                 ? Sort.Direction.ASC
                 : Sort.Direction.DESC;
         return Sort.by(direction, sortBy);
+    }
+
+    private String mapSortField(String frontendField) {
+        if (frontendField == null) return "timestamp";
+        return switch (frontendField) {
+            case "transactionDT"  -> "timestamp";
+            case "transactionAmt" -> "transaction_amount";
+            case "transactionId"  -> "transaction_id";
+            case "isFraud"        -> "is_fraud";
+            default               -> "timestamp";
+        };
     }
 }

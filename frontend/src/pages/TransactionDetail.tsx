@@ -1,22 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  Box,
-  Card,
-  CardContent,
-  CardHeader,
-  Grid,
-  Typography,
-  Chip,
-  Button,
-  Divider,
-  Skeleton,
+  Box, Card, CardContent, CardHeader, Grid,
+  Typography, Chip, Button, Divider,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { getTransactionById } from '../api/transactionApi';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import ErrorAlert from '../components/common/ErrorAlert';
-import { formatAmount, formatDate } from '../utils/formatters';
+import { formatAmount } from '../utils/formatters';
 import type { TransactionDetail as TxDetail } from '../types/transaction';
 import type { ApiError } from '../types/api';
 
@@ -26,9 +18,7 @@ const SectionTitle: React.FC<{ children: string }> = ({ children }) => (
 
 const DetailRow: React.FC<{ label: string; value: string | number | null | undefined }> = ({ label, value }) => (
   <Box sx={{ display: 'flex', justifyContent: 'space-between', py: 0.75 }}>
-    <Typography variant="body2" color="text.secondary">
-      {label}
-    </Typography>
+    <Typography variant="body2" color="text.secondary">{label}</Typography>
     <Typography variant="body2" sx={{ fontWeight: 500 }}>
       {value !== null && value !== undefined ? String(value) : '—'}
     </Typography>
@@ -46,7 +36,7 @@ const TransactionDetail: React.FC = () => {
     if (!transactionId) return;
     setLoading(true);
     setError(null);
-    getTransactionById(Number(transactionId))
+    getTransactionById(transactionId)
       .then(setTx)
       .catch((err: ApiError) => setError(err))
       .finally(() => setLoading(false));
@@ -56,23 +46,18 @@ const TransactionDetail: React.FC = () => {
   if (error) return <ErrorAlert error={error} onRetry={() => navigate('/transactions')} />;
   if (!tx) return null;
 
-  const cFields = tx.cFields ?? {};
-  const dFields = tx.dFields ?? {};
-  const mFields = tx.mFields ?? {};
+  const formatTs = (ts: string | undefined) =>
+    ts ? new Date(ts).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'medium' }) : '—';
 
   return (
     <Box>
-      <Button
-        startIcon={<ArrowBackIcon />}
-        onClick={() => navigate('/transactions')}
-        sx={{ mb: 3 }}
-        variant="outlined"
-      >
+      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/transactions')}
+        sx={{ mb: 3 }} variant="outlined">
         Retour aux transactions
       </Button>
 
       <Grid container spacing={3}>
-        {/* General info */}
+        {/* Infos générales */}
         <Grid size={{ xs: 12, md: 6 }}>
           <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2 }}>
             <CardHeader
@@ -92,109 +77,30 @@ const TransactionDetail: React.FC = () => {
               <Divider />
               <DetailRow label="Montant" value={formatAmount(tx.transactionAmt)} />
               <Divider />
-              <DetailRow label="Date (TransactionDT)" value={formatDate(tx.transactionDT)} />
+              <DetailRow label="Tranche montant" value={tx.transactionAmountBin} />
               <Divider />
-              <DetailRow label="Type de produit (ProductCD)" value={tx.productCD} />
+              <DetailRow label="Déviation (σ)" value={tx.avgAmountDeviationSigma} />
               <Divider />
-              <DetailRow label="Label isFraud" value={tx.isFraud !== null ? String(tx.isFraud) : null} />
+              <DetailRow label="Date / Heure" value={formatTs(tx.timestamp)} />
+              <Divider />
+              <DetailRow label="isFraud" value={tx.isFraud !== null ? String(tx.isFraud) : null} />
             </CardContent>
           </Card>
         </Grid>
 
-        {/* Card data */}
+        {/* Infos client */}
         <Grid size={{ xs: 12, md: 6 }}>
           <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2 }}>
-            <CardHeader title={<SectionTitle>Données carte</SectionTitle>} />
+            <CardHeader title={<SectionTitle>Informations client</SectionTitle>} />
             <CardContent>
-              <DetailRow label="card1" value={tx.card1} />
+              <DetailRow label="ID Client" value={tx.customerId} />
               <Divider />
-              <DetailRow label="card2" value={tx.card2} />
+              <DetailRow label="Segment" value={tx.segment} />
               <Divider />
-              <DetailRow label="card3" value={tx.card3} />
-              <Divider />
-              <DetailRow label="card4" value={tx.card4} />
-              <Divider />
-              <DetailRow label="card5" value={tx.card5} />
-              <Divider />
-              <DetailRow label="card6" value={tx.card6} />
+              <DetailRow label="Type client" value={tx.customerType} />
             </CardContent>
           </Card>
         </Grid>
-
-        {/* Address & Distance */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2 }}>
-            <CardHeader title={<SectionTitle>Adresses &amp; Distances</SectionTitle>} />
-            <CardContent>
-              <DetailRow label="addr1" value={tx.addr1} />
-              <Divider />
-              <DetailRow label="addr2" value={tx.addr2} />
-              <Divider />
-              <DetailRow label="dist1" value={tx.dist1} />
-              <Divider />
-              <DetailRow label="dist2" value={tx.dist2} />
-              <Divider />
-              <DetailRow label="P_emaildomain" value={tx.pEmaildomain} />
-              <Divider />
-              <DetailRow label="R_emaildomain" value={tx.rEmaildomain} />
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Indicateurs C */}
-        {Object.keys(cFields).length > 0 && (
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2 }}>
-              <CardHeader title={<SectionTitle>Indicateurs C</SectionTitle>} />
-              <CardContent>
-                {loading ? (
-                  [...Array(6)].map((_, i) => <Skeleton key={i} height={32} />)
-                ) : (
-                  Object.entries(cFields).map(([key, val], i) => (
-                    <React.Fragment key={key}>
-                      {i > 0 && <Divider />}
-                      <DetailRow label={key} value={val} />
-                    </React.Fragment>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-          </Grid>
-        )}
-
-        {/* Indicateurs D */}
-        {Object.keys(dFields).length > 0 && (
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2 }}>
-              <CardHeader title={<SectionTitle>Indicateurs D</SectionTitle>} />
-              <CardContent>
-                {Object.entries(dFields).map(([key, val], i) => (
-                  <React.Fragment key={key}>
-                    {i > 0 && <Divider />}
-                    <DetailRow label={key} value={val} />
-                  </React.Fragment>
-                ))}
-              </CardContent>
-            </Card>
-          </Grid>
-        )}
-
-        {/* Indicateurs M */}
-        {Object.keys(mFields).length > 0 && (
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2 }}>
-              <CardHeader title={<SectionTitle>Indicateurs M</SectionTitle>} />
-              <CardContent>
-                {Object.entries(mFields).map(([key, val], i) => (
-                  <React.Fragment key={key}>
-                    {i > 0 && <Divider />}
-                    <DetailRow label={key} value={val} />
-                  </React.Fragment>
-                ))}
-              </CardContent>
-            </Card>
-          </Grid>
-        )}
       </Grid>
     </Box>
   );

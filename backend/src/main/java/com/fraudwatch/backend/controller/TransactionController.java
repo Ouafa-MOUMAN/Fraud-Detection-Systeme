@@ -60,7 +60,7 @@ public class TransactionController {
     }
 
     @GetMapping("/{transactionId}")
-    public ResponseEntity<TransactionDetailDto> getById(@PathVariable Long transactionId) {
+    public ResponseEntity<TransactionDetailDto> getById(@PathVariable String transactionId) {
         return ResponseEntity.ok(transactionService.getById(transactionId));
     }
 
@@ -85,15 +85,15 @@ public class TransactionController {
         response.setHeader("Content-Disposition", "attachment; filename=\"transactions.csv\"");
 
         PrintWriter writer = response.getWriter();
-        writer.println("transactionId,transactionAmt,isFraud,transactionDT,productCD,card4");
+        writer.println("transactionId,transactionAmt,isFraud,timestamp,segment,customerType");
         for (Transaction t : transactions) {
             writer.println(
                     csvVal(t.getTransactionId()) + "," +
-                    csvVal(t.getTransactionAmt()) + "," +
+                    csvVal(t.getTransactionAmount()) + "," +
                     csvVal(t.getIsFraud()) + "," +
-                    csvVal(t.getTransactionDT()) + "," +
-                    csvVal(t.getProductCD()) + "," +
-                    csvVal(t.getCard4())
+                    csvVal(t.getTimestamp()) + "," +
+                    csvVal(t.getSegment()) + "," +
+                    csvVal(t.getCustomerType())
             );
         }
         writer.flush();

@@ -29,31 +29,17 @@ public class MonitoringService {
         long start = System.currentTimeMillis();
         MonitoringStatusDto dto = new MonitoringStatusDto();
 
-        // Check DB connectivity
         boolean connected = false;
         long documentCount = 0L;
-        Instant lastImportDate = null;
 
         try {
+            // Ping rapide
             mongoTemplate.executeCommand(new Document("ping", 1));
             connected = true;
 
-            // Count documents
+            // estimatedCount est O(1) — très rapide
             documentCount = mongoTemplate.estimatedCount(Transaction.class);
 
-            // Try to find the most recent importedAt
-            Document pipeline = new Document("$group", new Document()
-                    .append("_id", (Object) null)
-                    .append("maxImport", new Document("$max", "$importedAt")));
-            var results = mongoTemplate.getDb()
-                    .getCollection("transactions")
-                    .aggregate(java.util.List.of(pipeline));
-            for (Document doc : results) {
-                Object maxImport = doc.get("maxImport");
-                if (maxImport instanceof java.util.Date date) {
-                    lastImportDate = date.toInstant();
-                }
-            }
         } catch (Exception e) {
             log.warn("MongoDB status check failed: {}", e.getMessage());
         }
@@ -62,7 +48,7 @@ public class MonitoringService {
 
         dto.setDbConnected(connected);
         dto.setDocumentCount(documentCount);
-        dto.setLastImportDate(lastImportDate);
+        dto.setLastImportDate(null); // agrégation coûteuse sur 10M docs — désactivée
         dto.setLastRefresh(Instant.now());
         dto.setResponseTimeMs(responseTimeMs);
         dto.setDemoMode(transactionService.isDemoMode());

@@ -1,18 +1,8 @@
 import React, { useCallback } from 'react';
 import {
-  Grid,
-  Card,
-  CardContent,
-  CardHeader,
-  Typography,
-  Box,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Chip,
-  Skeleton,
+  Grid, Card, CardContent, CardHeader, Typography, Box,
+  Table, TableBody, TableCell, TableHead, TableRow,
+  Chip, Skeleton, LinearProgress,
 } from '@mui/material';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
@@ -29,20 +19,12 @@ import ErrorAlert from '../components/common/ErrorAlert';
 import DemoModeBanner from '../components/common/DemoModeBanner';
 import TransactionTrendChart from '../components/charts/TransactionTrendChart';
 import FraudDistributionChart from '../components/charts/FraudDistributionChart';
-import AmountDistributionChart from '../components/charts/AmountDistributionChart';
-import { formatAmount, formatDate, formatNumber, formatPercent } from '../utils/formatters';
+import { formatAmount, formatNumber } from '../utils/formatters';
 import { COLORS } from '../utils/constants';
 import type { Transaction } from '../types/transaction';
-import type { AmountBucket } from '../types/dashboard';
 
 const SectionTitle: React.FC<{ children: string }> = ({ children }) => (
   <Typography variant="h6" sx={{ fontWeight: 600 }}>
-    {children}
-  </Typography>
-);
-
-const ValueText: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Typography variant="body2" sx={{ fontWeight: 600 }}>
     {children}
   </Typography>
 );
@@ -63,35 +45,24 @@ const Dashboard: React.FC = () => {
     }
   }, []);
 
-  React.useEffect(() => {
-    void fetchRecent();
-  }, [fetchRecent]);
-
+  React.useEffect(() => { void fetchRecent(); }, [fetchRecent]);
   useAutoRefresh(refresh, 30_000, true);
 
-  const buildAmountBuckets = (): AmountBucket[] => {
-    if (!data.summary) return [];
-    const buckets: AmountBucket[] = [
-      { label: '$0-50', minAmount: 0, maxAmount: 50, count: 0 },
-      { label: '$50-100', minAmount: 50, maxAmount: 100, count: 0 },
-      { label: '$100-500', minAmount: 100, maxAmount: 500, count: 0 },
-      { label: '$500-1000', minAmount: 500, maxAmount: 1000, count: 0 },
-      { label: '$1000+', minAmount: 1000, maxAmount: Infinity, count: 0 },
-    ];
-    recentTx.forEach((tx) => {
-      const b = buckets.find((bk) => tx.transactionAmt >= bk.minAmount && tx.transactionAmt < bk.maxAmount);
-      if (b) b.count++;
-    });
-    return buckets;
+  // Couleur par taux de fraude
+  const fraudRateColor = (rate: number) =>
+    rate > 10 ? COLORS.fraud : rate > 5 ? '#FF9800' : COLORS.legitimate;
+
+  // Label lisible pour les segments
+  const segmentLabel = (s: string) =>
+    s.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+  // Label pour les tranches
+  const binLabel: Record<string, string> = {
+    low: '< $50', medium: '$50-200', high: '$200-1000', very_high: '> $1000',
   };
 
-  if (loading && !data.summary) {
-    return <LoadingSpinner minHeight="60vh" />;
-  }
-
-  if (error && !data.summary) {
-    return <ErrorAlert error={error} onRetry={refresh} />;
-  }
+  if (loading && !data.summary) return <LoadingSpinner minHeight="60vh" />;
+  if (error && !data.summary) return <ErrorAlert error={error} onRetry={refresh} />;
 
   const summary = data.summary;
   const demoMode = summary?.demoMode ?? false;
@@ -182,48 +153,138 @@ const Dashboard: React.FC = () => {
         </Grid>
       </Grid>
 
-      {/* Charts row 2 */}
+      {/* Charts row 2 — Statistiques segments + montants */}
       <Grid container spacing={3} sx={{ mb: 3 }}>
+
+        {/* Graphique par segment */}
         <Grid size={{ xs: 12, md: 6 }}>
           <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2 }}>
-            <CardHeader title={<SectionTitle>Distribution des montants</SectionTitle>} />
+            <CardHeader title={<SectionTitle>Transactions par segment</SectionTitle>} />
             <CardContent>
-              <AmountDistributionChart data={buildAmountBuckets()} />
+              {data.segmentStats.length === 0 ? (
+                <Skeleton variant="rectangular" height={220} />
+              ) : (
+                <Box>
+                  {data.segmentStats.map((s) => (
+                    <Box key={s.segment} sx={{ mb: 2 }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{segmentLabel(s.segment)}</Typography>
+                        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                          <Typography variant="caption" color="text.secondary">
+                            {formatNumber(s.totalCount)} txns
+                          </Typography>
+                          <Chip label={`${s.fraudRate.toFixed(1)}% fraude`} size="small"
+                            sx={{ bgcolor: fraudRateColor(s.fraudRate), color: '#fff', fontWeight: 600, fontSize: '0.7rem' }} />
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', bgcolor: '#F3F4F6' }}>
+                        <Box sx={{ width: `${(s.totalCount - s.fraudCount) / s.totalCount * 100}%`, bgcolor: COLORS.legitimate }} />
+                        <Box sx={{ width: `${s.fraudCount / s.totalCount * 100}%`, bgcolor: COLORS.fraud }} />
+                      </Box>
+                    </Box>
+                  ))}
+                  <Box sx={{ display: 'flex', gap: 2, mt: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: COLORS.legitimate }} />
+                      <Typography variant="caption" color="text.secondary">Légitime</Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: COLORS.fraud }} />
+                      <Typography variant="caption" color="text.secondary">Fraude</Typography>
+                    </Box>
+                  </Box>
+                </Box>
+              )}
             </CardContent>
           </Card>
         </Grid>
 
-        {/* Pipeline status */}
+        {/* Distribution par tranche de montant */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2, height: '100%' }}>
-            <CardHeader title={<SectionTitle>Statut du pipeline</SectionTitle>} />
+          <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2 }}>
+            <CardHeader title={<SectionTitle>Distribution par tranche de montant</SectionTitle>} />
             <CardContent>
-              {data.distribution ? (
-                <Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-                    <Typography variant="body2" color="text.secondary">Transactions fraudes</Typography>
-                    <ValueText>{formatNumber(data.distribution.fraudCount)}</ValueText>
-                  </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-                    <Typography variant="body2" color="text.secondary">Transactions légitimes</Typography>
-                    <ValueText>{formatNumber(data.distribution.legitimateCount)}</ValueText>
-                  </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-                    <Typography variant="body2" color="text.secondary">Transactions inconnues</Typography>
-                    <ValueText>{formatNumber(data.distribution.unknownCount)}</ValueText>
-                  </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography variant="body2" color="text.secondary">Taux de fraude</Typography>
-                    <ValueText>{formatPercent(data.distribution.fraudRate)}</ValueText>
-                  </Box>
-                </Box>
+              {data.amountBinStats.length === 0 ? (
+                <Skeleton variant="rectangular" height={220} />
               ) : (
-                <Typography color="text.secondary">Données non disponibles</Typography>
+                <Box>
+                  {data.amountBinStats.map((b) => {
+                    const maxCount = Math.max(...data.amountBinStats.map(x => x.totalCount));
+                    const pct = maxCount > 0 ? (b.totalCount / maxCount) * 100 : 0;
+                    return (
+                      <Box key={b.bin} sx={{ mb: 2.5 }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>{binLabel[b.bin] ?? b.bin}</Typography>
+                          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                            <Typography variant="caption" color="text.secondary">
+                              {formatNumber(b.totalCount)}
+                            </Typography>
+                            <Chip label={`${b.fraudRate.toFixed(1)}%`} size="small"
+                              sx={{ bgcolor: fraudRateColor(b.fraudRate), color: '#fff', fontWeight: 600, fontSize: '0.7rem' }} />
+                          </Box>
+                        </Box>
+                        <LinearProgress variant="determinate" value={pct}
+                          sx={{
+                            height: 10, borderRadius: 5, bgcolor: '#F3F4F6',
+                            '& .MuiLinearProgress-bar': { bgcolor: fraudRateColor(b.fraudRate), borderRadius: 5 }
+                          }} />
+                      </Box>
+                    );
+                  })}
+                </Box>
               )}
             </CardContent>
           </Card>
         </Grid>
       </Grid>
+
+      {/* Top 5 segments frauduleux */}
+      <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2, mb: 3 }}>
+        <CardHeader title={<SectionTitle>Top segments — taux de fraude</SectionTitle>} />
+        <CardContent sx={{ p: 0 }}>
+          {data.segmentStats.length === 0 ? (
+            <Box sx={{ p: 2 }}><Skeleton height={200} /></Box>
+          ) : (
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ backgroundColor: '#F9FAFB' }}>
+                  <TableCell sx={{ fontWeight: 600 }}>#</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Segment</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }} align="right">Total</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }} align="right">Fraudes</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }} align="right">Taux</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Répartition</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {[...data.segmentStats]
+                  .sort((a, b) => b.fraudRate - a.fraudRate)
+                  .slice(0, 5)
+                  .map((s, i) => (
+                    <TableRow key={s.segment} hover>
+                      <TableCell sx={{ color: 'text.secondary' }}>{i + 1}</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>{segmentLabel(s.segment)}</TableCell>
+                      <TableCell align="right">{formatNumber(s.totalCount)}</TableCell>
+                      <TableCell align="right" sx={{ color: COLORS.fraud, fontWeight: 600 }}>
+                        {formatNumber(s.fraudCount)}
+                      </TableCell>
+                      <TableCell align="right">
+                        <Chip label={`${s.fraudRate.toFixed(2)}%`} size="small"
+                          sx={{ bgcolor: fraudRateColor(s.fraudRate), color: '#fff', fontWeight: 700 }} />
+                      </TableCell>
+                      <TableCell sx={{ minWidth: 120 }}>
+                        <Box sx={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', bgcolor: '#F3F4F6' }}>
+                          <Box sx={{ width: `${(s.totalCount - s.fraudCount) / s.totalCount * 100}%`, bgcolor: COLORS.legitimate }} />
+                          <Box sx={{ width: `${s.fraudCount / s.totalCount * 100}%`, bgcolor: COLORS.fraud }} />
+                        </Box>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Recent transactions */}
       <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2 }}>
@@ -242,17 +303,17 @@ const Dashboard: React.FC = () => {
                   <TableCell sx={{ fontWeight: 600 }}>ID</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>Montant</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>Date</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Produit</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Segment</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>Statut</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {recentTx.map((tx) => (
                   <TableRow key={tx.transactionId} hover>
-                    <TableCell>{tx.transactionId}</TableCell>
+                    <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{tx.transactionId}</TableCell>
                     <TableCell>{formatAmount(tx.transactionAmt)}</TableCell>
-                    <TableCell>{formatDate(tx.transactionDT)}</TableCell>
-                    <TableCell>{tx.productCD}</TableCell>
+                    <TableCell>{tx.timestamp ? new Date(tx.timestamp).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</TableCell>
+                    <TableCell>{tx.segment ?? '—'}</TableCell>
                     <TableCell>
                       {tx.isFraud === null ? (
                         <Chip label="Inconnu" size="small" sx={{ backgroundColor: '#E5E7EB' }} />

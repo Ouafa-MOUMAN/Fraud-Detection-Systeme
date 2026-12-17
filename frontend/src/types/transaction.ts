@@ -1,28 +1,18 @@
 export interface Transaction {
-  transactionId: number;
-  transactionDT: number;
-  transactionAmt: number;
-  productCD: string;
+  id: string;
+  transactionId: string;
+  customerId: string;
+  segment: string;
+  customerType: string;
   isFraud: number | null;
-  card1?: number;
-  card2?: number;
-  card3?: number;
-  card4?: string;
-  card5?: number;
-  card6?: string;
+  transactionAmt: number;
+  transactionAmountBin: string;
+  avgAmountDeviationSigma: number;
+  timestamp: string;
+  demoMode: boolean;
 }
 
-export interface TransactionDetail extends Transaction {
-  addr1?: number;
-  addr2?: number;
-  dist1?: number;
-  dist2?: number;
-  pEmaildomain?: string;
-  rEmaildomain?: string;
-  cFields?: Record<string, number | null>;
-  dFields?: Record<string, number | null>;
-  mFields?: Record<string, string | null>;
-}
+export interface TransactionDetail extends Transaction { }
 
 export interface TransactionFilter {
   transactionId?: string;

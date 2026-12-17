@@ -1,39 +1,52 @@
 package com.fraudwatch.backend.dto;
 
+import java.time.Instant;
+
 public class TransactionDto {
 
     private String id;
-    private Long transactionId;
-    private Long transactionDT;
-    private Double transactionAmt;
-    private String productCD;
-    private String card4;
+    private String transactionId;
+    private String customerId;
+    private String segment;
+    private String customerType;
     private Integer isFraud;
+    private Double transactionAmt;
+    private String transactionAmountBin;
+    private Double avgAmountDeviationSigma;
+    private Instant timestamp;
     private boolean demoMode;
 
-    public TransactionDto() {
-    }
+    public TransactionDto() {}
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
 
-    public Long getTransactionId() { return transactionId; }
-    public void setTransactionId(Long transactionId) { this.transactionId = transactionId; }
+    public String getTransactionId() { return transactionId; }
+    public void setTransactionId(String transactionId) { this.transactionId = transactionId; }
 
-    public Long getTransactionDT() { return transactionDT; }
-    public void setTransactionDT(Long transactionDT) { this.transactionDT = transactionDT; }
+    public String getCustomerId() { return customerId; }
+    public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+    public String getSegment() { return segment; }
+    public void setSegment(String segment) { this.segment = segment; }
+
+    public String getCustomerType() { return customerType; }
+    public void setCustomerType(String customerType) { this.customerType = customerType; }
+
+    public Integer getIsFraud() { return isFraud; }
+    public void setIsFraud(Integer isFraud) { this.isFraud = isFraud; }
 
     public Double getTransactionAmt() { return transactionAmt; }
     public void setTransactionAmt(Double transactionAmt) { this.transactionAmt = transactionAmt; }
 
-    public String getProductCD() { return productCD; }
-    public void setProductCD(String productCD) { this.productCD = productCD; }
+    public String getTransactionAmountBin() { return transactionAmountBin; }
+    public void setTransactionAmountBin(String transactionAmountBin) { this.transactionAmountBin = transactionAmountBin; }
 
-    public String getCard4() { return card4; }
-    public void setCard4(String card4) { this.card4 = card4; }
+    public Double getAvgAmountDeviationSigma() { return avgAmountDeviationSigma; }
+    public void setAvgAmountDeviationSigma(Double avgAmountDeviationSigma) { this.avgAmountDeviationSigma = avgAmountDeviationSigma; }
 
-    public Integer getIsFraud() { return isFraud; }
-    public void setIsFraud(Integer isFraud) { this.isFraud = isFraud; }
+    public Instant getTimestamp() { return timestamp; }
+    public void setTimestamp(Instant timestamp) { this.timestamp = timestamp; }
 
     public boolean isDemoMode() { return demoMode; }
     public void setDemoMode(boolean demoMode) { this.demoMode = demoMode; }

@@ -44,38 +44,27 @@ public class DashboardService {
         }
 
         try {
-            // $facet aggregation to compute all KPIs in a single pass
-            AggregationOperation facet = context -> new Document("$facet", new Document()
-                .append("total", List.of(new Document("$count", "n")))
-                .append("fraud", List.of(
-                    new Document("$match", new Document("isFraud", 1)),
-                    new Document("$count", "n")))
-                .append("legit", List.of(
-                    new Document("$match", new Document("isFraud", 0)),
-                    new Document("$count", "n")))
-                .append("totalAmt", List.of(
-                    new Document("$group", new Document("_id", (Object) null)
-                        .append("sum", new Document("$sum", "$transactionAmt")))))
-            );
+            // Utilise estimatedCount + countByField pour exploiter les index
+            // beaucoup plus rapide que $facet sur 10M+ documents
+            long total      = mongoTemplate.estimatedCount(Transaction.class);
+            long fraudCount = mongoTemplate.count(
+                new org.springframework.data.mongodb.core.query.Query(
+                    org.springframework.data.mongodb.core.query.Criteria.where("is_fraud").is(1)),
+                Transaction.class);
+            long legitCount = mongoTemplate.count(
+                new org.springframework.data.mongodb.core.query.Query(
+                    org.springframework.data.mongodb.core.query.Criteria.where("is_fraud").is(0)),
+                Transaction.class);
 
-            Aggregation agg = Aggregation.newAggregation(facet);
-            AggregationResults<Document> results =
-                    mongoTemplate.aggregate(agg, Transaction.class, Document.class);
-            Document raw = results.getUniqueMappedResult();
+            long labeled = fraudCount + legitCount;
 
             DashboardSummaryDto dto = new DashboardSummaryDto();
-            if (raw != null) {
-                dto.setTotalTransactions(extractCount(raw, "total"));
-                dto.setFraudCount(extractCount(raw, "fraud"));
-                dto.setLegitimateCount(extractCount(raw, "legit"));
-                double totalAmt = extractSum(raw, "totalAmt");
-                dto.setTotalAmount(totalAmt);
-                long total = dto.getTotalTransactions();
-                long fraud = dto.getFraudCount();
-                long labeled = fraud + dto.getLegitimateCount();
-                dto.setFraudRate(labeled > 0 ? (double) fraud / labeled * 100.0 : 0.0);
-                dto.setRecentCount(total / 30); // estimate
-            }
+            dto.setTotalTransactions(total);
+            dto.setFraudCount(fraudCount);
+            dto.setLegitimateCount(legitCount);
+            dto.setFraudRate(labeled > 0 ? (double) fraudCount / labeled * 100.0 : 0.0);
+            dto.setTotalAmount(0.0); // coûteux sur 10M docs — affiché N/A si 0
+            dto.setRecentCount(total / 30);
             dto.setDemoMode(false);
             return dto;
         } catch (Exception e) {
@@ -93,12 +82,13 @@ public class DashboardService {
         String labelPrefix = "hourly".equalsIgnoreCase(period) ? "H" : "D";
 
         try {
+            // Groupe par timestamp pour créer les buckets temporels
             AggregationOperation bucketAuto = context -> new Document("$bucketAuto", new Document()
-                .append("groupBy", "$transactionDT")
+                .append("groupBy", "$timestamp")
                 .append("buckets", buckets)
                 .append("output", new Document()
                     .append("count", new Document("$sum", 1))
-                    .append("fraudCount", new Document("$sum", "$isFraud"))));
+                    .append("fraudCount", new Document("$sum", "$is_fraud"))));
 
             Aggregation agg = Aggregation.newAggregation(bucketAuto);
             AggregationResults<Document> results =
@@ -125,17 +115,14 @@ public class DashboardService {
 
         try {
             AggregationOperation group = context -> new Document("$group", new Document()
-                .append("_id", "$isFraud")
+                .append("_id", "$is_fraud")
                 .append("count", new Document("$sum", 1)));
 
             Aggregation agg = Aggregation.newAggregation(group);
             AggregationResults<Document> results =
                     mongoTemplate.aggregate(agg, Transaction.class, Document.class);
 
-            long fraudCount = 0L;
-            long legitCount = 0L;
-            long unknownCount = 0L;
-
+            long fraudCount = 0L, legitCount = 0L, unknownCount = 0L;
             for (Document doc : results.getMappedResults()) {
                 Object idVal = doc.get("_id");
                 long count = ((Number) doc.getOrDefault("count", 0)).longValue();
@@ -163,8 +150,6 @@ public class DashboardService {
             return empty;
         }
     }
-
-    // ---- helpers ----
 
     private long extractCount(Document raw, String facetName) {
         List<?> list = (List<?>) raw.get(facetName);

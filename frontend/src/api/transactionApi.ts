@@ -18,7 +18,7 @@ export async function getTransactions(filter: TransactionFilter = {}): Promise<P
   return response.data;
 }
 
-export async function getTransactionById(id: number): Promise<TransactionDetail> {
+export async function getTransactionById(id: string): Promise<TransactionDetail> {
   const response = await axiosInstance.get<TransactionDetail>(`/api/transactions/${id}`);
   return response.data;
 }

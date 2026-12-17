@@ -6,6 +6,7 @@ import com.fraudwatch.backend.dto.PagedResponseDto;
 import com.fraudwatch.backend.dto.TransactionDetailDto;
 import com.fraudwatch.backend.dto.TransactionDto;
 import com.fraudwatch.backend.dto.TransactionFilterDto;
+import com.fraudwatch.backend.exception.InvalidFilterException;
 import com.fraudwatch.backend.exception.ResourceNotFoundException;
 import com.fraudwatch.backend.mapper.TransactionMapper;
 import com.fraudwatch.backend.repository.TransactionRepository;
@@ -29,17 +30,10 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class TransactionServiceTest {
 
-    @Mock
-    private TransactionRepository transactionRepository;
-
-    @Mock
-    private TransactionMapper transactionMapper;
-
-    @Mock
-    private DemoDataGenerator demoDataGenerator;
-
-    @Mock
-    private MongoTemplate mongoTemplate;
+    @Mock private TransactionRepository transactionRepository;
+    @Mock private TransactionMapper transactionMapper;
+    @Mock private DemoDataGenerator demoDataGenerator;
+    @Mock private MongoTemplate mongoTemplate;
 
     private TransactionService service;
 
@@ -52,132 +46,108 @@ class TransactionServiceTest {
 
     @Test
     void getTransactions_returnsDemoData_whenDemoModeActive() {
-        // Arrange: collection is empty → demo mode
         when(mongoTemplate.estimatedCount(Transaction.class)).thenReturn(0L);
 
         Transaction t = new Transaction();
-        t.setTransactionId(3000000L);
-        t.setTransactionAmt(150.0);
+        t.setTransactionId("TXN_DEMO_0000001");
+        t.setTransactionAmount(150.0);
         t.setIsFraud(0);
 
         var demoPage = new PageImpl<>(List.of(t), PageRequest.of(0, 20), 1);
         when(demoDataGenerator.pageTransactions(any(), any())).thenReturn(demoPage);
 
         TransactionDto dto = new TransactionDto();
-        dto.setTransactionId(3000000L);
+        dto.setTransactionId("TXN_DEMO_0000001");
         when(transactionMapper.toDto(t)).thenReturn(dto);
 
-        TransactionFilterDto filter = new TransactionFilterDto();
+        PagedResponseDto<TransactionDto> result = service.getTransactions(new TransactionFilterDto());
 
-        // Act
-        PagedResponseDto<TransactionDto> result = service.getTransactions(filter);
-
-        // Assert
-        assertTrue(result.isDemoMode(), "Response should be marked as demo mode");
+        assertTrue(result.isDemoMode());
         assertEquals(1, result.getContent().size());
         verify(transactionRepository, never()).findWithFilters(any(), any());
     }
 
     @Test
     void getTransactions_returnsRepoData_whenDemoModeInactive() {
-        // Arrange: collection has data
         when(mongoTemplate.estimatedCount(Transaction.class)).thenReturn(100L);
 
         Transaction t = new Transaction();
-        t.setTransactionId(1L);
+        t.setTransactionId("TXN_0_0000001");
         var repoPage = new PageImpl<>(List.of(t), PageRequest.of(0, 20), 1);
         when(transactionRepository.findWithFilters(any(), any())).thenReturn(repoPage);
 
         TransactionDto dto = new TransactionDto();
-        dto.setTransactionId(1L);
+        dto.setTransactionId("TXN_0_0000001");
         when(transactionMapper.toDto(t)).thenReturn(dto);
 
-        TransactionFilterDto filter = new TransactionFilterDto();
+        PagedResponseDto<TransactionDto> result = service.getTransactions(new TransactionFilterDto());
 
-        // Act
-        PagedResponseDto<TransactionDto> result = service.getTransactions(filter);
-
-        // Assert
-        assertFalse(result.isDemoMode(), "Response should NOT be marked as demo mode");
+        assertFalse(result.isDemoMode());
         assertEquals(1, result.getContent().size());
         verify(demoDataGenerator, never()).pageTransactions(any(), any());
     }
 
     @Test
-    void getById_throwsResourceNotFoundException_whenTransactionNotFound() {
-        // Arrange: collection has data so real repo is used
+    void getById_throwsResourceNotFoundException_whenNotFound() {
         when(mongoTemplate.estimatedCount(Transaction.class)).thenReturn(100L);
-        when(transactionRepository.findByTransactionId(99999L)).thenReturn(Optional.empty());
+        when(transactionRepository.findByTransactionId("TXN_UNKNOWN")).thenReturn(Optional.empty());
 
-        // Act & Assert
-        assertThrows(ResourceNotFoundException.class, () -> service.getById(99999L));
+        assertThrows(ResourceNotFoundException.class, () -> service.getById("TXN_UNKNOWN"));
     }
 
     @Test
     void getById_returnsDemoTransaction_whenDemoModeActive() {
-        // Arrange
         when(mongoTemplate.estimatedCount(Transaction.class)).thenReturn(0L);
 
         Transaction t = new Transaction();
         t.setId("demo-1");
-        t.setTransactionId(3000000L);
+        t.setTransactionId("TXN_DEMO_0000001");
         when(demoDataGenerator.getDemoTransactions()).thenReturn(List.of(t));
 
         TransactionDetailDto detailDto = new TransactionDetailDto();
-        detailDto.setTransactionId(3000000L);
+        detailDto.setTransactionId("TXN_DEMO_0000001");
         when(transactionMapper.toDetailDto(t)).thenReturn(detailDto);
 
-        // Act
-        TransactionDetailDto result = service.getById(3000000L);
+        TransactionDetailDto result = service.getById("TXN_DEMO_0000001");
 
-        // Assert
         assertNotNull(result);
         assertTrue(result.isDemoMode());
-        assertEquals(3000000L, result.getTransactionId());
+        assertEquals("TXN_DEMO_0000001", result.getTransactionId());
     }
 
     @Test
     void getTransactions_throwsInvalidFilterException_whenSizeExceedsMax() {
-        TransactionFilterDto filter = new TransactionFilterDto();
-        filter.setSize(200); // exceeds max of 100
-
-        // Pre-set isDemoActive to false to bypass DB check
         ReflectionTestUtils.setField(service, "isDemoActive", false);
 
-        assertThrows(com.fraudwatch.backend.exception.InvalidFilterException.class,
-                () -> service.getTransactions(filter));
+        TransactionFilterDto filter = new TransactionFilterDto();
+        filter.setSize(200);
+
+        assertThrows(InvalidFilterException.class, () -> service.getTransactions(filter));
     }
 
     @Test
     void getTransactions_filterByIsFraud_passesThroughToRepository() {
-        // Arrange: real DB mode
         ReflectionTestUtils.setField(service, "isDemoActive", false);
 
-        Transaction fraudTx = new Transaction();
-        fraudTx.setTransactionId(100L);
-        fraudTx.setIsFraud(1);
-        var repoPage = new PageImpl<>(List.of(fraudTx), PageRequest.of(0, 20), 1);
+        Transaction t = new Transaction();
+        t.setTransactionId("TXN_0_0000002");
+        t.setIsFraud(1);
+        var repoPage = new PageImpl<>(List.of(t), PageRequest.of(0, 20), 1);
 
-        // Capture the filter passed to the repository
         when(transactionRepository.findWithFilters(
-                argThat(f -> f != null && Integer.valueOf(1).equals(f.getIsFraud())),
-                any()))
+                argThat(f -> f != null && Integer.valueOf(1).equals(f.getIsFraud())), any()))
                 .thenReturn(repoPage);
 
         TransactionDto dto = new TransactionDto();
-        dto.setTransactionId(100L);
-        when(transactionMapper.toDto(fraudTx)).thenReturn(dto);
+        dto.setTransactionId("TXN_0_0000002");
+        when(transactionMapper.toDto(t)).thenReturn(dto);
 
         TransactionFilterDto filter = new TransactionFilterDto();
         filter.setIsFraud(1);
 
-        // Act
         PagedResponseDto<TransactionDto> result = service.getTransactions(filter);
 
-        // Assert
         assertEquals(1, result.getContent().size());
-        assertEquals(100L, result.getContent().get(0).getTransactionId());
-        verify(transactionRepository).findWithFilters(
-                argThat(f -> Integer.valueOf(1).equals(f.getIsFraud())), any());
+        assertEquals("TXN_0_0000002", result.getContent().get(0).getTransactionId());
     }
 }

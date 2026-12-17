@@ -7,7 +7,8 @@ import LoadingSpinner from './components/common/LoadingSpinner';
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const Transactions = React.lazy(() => import('./pages/Transactions'));
 const TransactionDetail = React.lazy(() => import('./pages/TransactionDetail'));
-const FraudAnalysis = React.lazy(() => import('./pages/FraudAnalysis'));
+const PredictionForm = React.lazy(() => import('./pages/PredictionForm'));
+const PredictionHistory = React.lazy(() => import('./pages/PredictionHistory'));
 const NotFound = React.lazy(() => import('./pages/NotFound'));
 
 const theme = createTheme({
@@ -56,7 +57,8 @@ const App: React.FC = () => {
               <Route path="/" element={<Dashboard />} />
               <Route path="/transactions" element={<Transactions />} />
               <Route path="/transactions/:transactionId" element={<TransactionDetail />} />
-              <Route path="/fraud-analysis" element={<FraudAnalysis />} />
+              <Route path="/prediction" element={<PredictionForm />} />
+              <Route path="/history" element={<PredictionHistory />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

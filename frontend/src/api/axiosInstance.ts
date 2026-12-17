@@ -3,7 +3,7 @@ import { API_BASE_URL } from '../utils/constants';
 
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeout: 60000,  // 60s — agrégations MongoDB sur gros volumes
   headers: {
     'Content-Type': 'application/json',
   },

@@ -12,10 +12,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
-import org.springframework.data.mongodb.core.aggregation.AggregationResults;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.test.util.ReflectionTestUtils;
-
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -64,26 +62,11 @@ class DashboardServiceTest {
     }
 
     @Test
-    void getSummary_usesAggregation_whenRealModeActive() {
+    void getSummary_usesCounts_whenRealModeActive() {
         when(transactionService.isDemoMode()).thenReturn(false);
-
-        // Build a mock facet result
-        Document fraudDoc = new Document("n", 100);
-        Document legitDoc = new Document("n", 900);
-        Document totalDoc = new Document("n", 1000);
-        Document amtDoc = new Document("sum", 250000.0);
-
-        Document facetResult = new Document()
-                .append("total", List.of(totalDoc))
-                .append("fraud", List.of(fraudDoc))
-                .append("legit", List.of(legitDoc))
-                .append("totalAmt", List.of(amtDoc));
-
-        @SuppressWarnings("unchecked")
-        AggregationResults<Document> mockResults = mock(AggregationResults.class);
-        when(mockResults.getUniqueMappedResult()).thenReturn(facetResult);
-        when(mongoTemplate.aggregate(any(Aggregation.class), eq(Transaction.class), eq(Document.class)))
-                .thenReturn(mockResults);
+        when(mongoTemplate.estimatedCount(Transaction.class)).thenReturn(1000L);
+        // 1er appel : is_fraud = 1, 2e appel : is_fraud = 0
+        when(mongoTemplate.count(any(Query.class), eq(Transaction.class))).thenReturn(100L, 900L);
 
         DashboardSummaryDto result = dashboardService.getSummary();
 
@@ -93,7 +76,6 @@ class DashboardServiceTest {
         assertEquals(900L, result.getLegitimateCount());
         // fraudRate = 100 / (100+900) * 100 = 10.0
         assertEquals(10.0, result.getFraudRate(), 0.001);
-        assertEquals(250000.0, result.getTotalAmount(), 0.001);
     }
 
     @Test

@@ -3,10 +3,14 @@ package com.fraudwatch.backend.document;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.Instant;
-import java.util.Map;
 
+/**
+ * Correspond à la collection "transactions" de la base fraudwatch_bigdata.
+ * Schéma réel : snake_case, champs issus du dataset credit_card_fraud.
+ */
 @Document(collection = "transactions")
 public class Transaction {
 
@@ -14,103 +18,80 @@ public class Transaction {
     private String id;
 
     @Indexed(unique = true)
-    private Long transactionId;
+    @Field("transaction_id")
+    private String transactionId;
 
-    private Long transactionDT;
-    private Double transactionAmt;
-    private String productCD;
+    @Field("customer_id")
+    private String customerId;
 
-    private String card1;
-    private String card2;
-    private String card3;
-    private String card4;
-    private String card5;
-    private String card6;
+    @Field("segment")
+    private String segment;
 
-    private String addr1;
-    private String addr2;
+    @Field("customer_type")
+    private String customerType;
 
-    private Double dist1;
-    private Double dist2;
-
-    private String pEmaildomain;
-    private String rEmaildomain;
-
-    private Map<String, Object> cFields;  // C1-C14
-    private Map<String, Object> dFields;  // D1-D15
-    private Map<String, String> mFields;  // M1-M9 (T/F/NaN)
-
-    /** Historical fraud label: 1 = fraud, 0 = legitimate, null = unknown (test set) */
+    @Field("is_fraud")
     private Integer isFraud;
 
-    private Instant importedAt;
+    @Field("transaction_amount")
+    private Double transactionAmount;
 
-    public Transaction() {
-    }
+    @Field("transaction_amount_bin")
+    private String transactionAmountBin;
+
+    @Field("avg_amount_deviation_sigma")
+    private Double avgAmountDeviationSigma;
+
+    @Field("timestamp")
+    private Instant timestamp;
+
+    // ── Getters / Setters ─────────────────────────────────────────────────────
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
 
-    public Long getTransactionId() { return transactionId; }
-    public void setTransactionId(Long transactionId) { this.transactionId = transactionId; }
+    public String getTransactionId() { return transactionId; }
+    public void setTransactionId(String transactionId) { this.transactionId = transactionId; }
 
-    public Long getTransactionDT() { return transactionDT; }
-    public void setTransactionDT(Long transactionDT) { this.transactionDT = transactionDT; }
+    public String getCustomerId() { return customerId; }
+    public void setCustomerId(String customerId) { this.customerId = customerId; }
 
-    public Double getTransactionAmt() { return transactionAmt; }
-    public void setTransactionAmt(Double transactionAmt) { this.transactionAmt = transactionAmt; }
+    public String getSegment() { return segment; }
+    public void setSegment(String segment) { this.segment = segment; }
 
-    public String getProductCD() { return productCD; }
-    public void setProductCD(String productCD) { this.productCD = productCD; }
-
-    public String getCard1() { return card1; }
-    public void setCard1(String card1) { this.card1 = card1; }
-
-    public String getCard2() { return card2; }
-    public void setCard2(String card2) { this.card2 = card2; }
-
-    public String getCard3() { return card3; }
-    public void setCard3(String card3) { this.card3 = card3; }
-
-    public String getCard4() { return card4; }
-    public void setCard4(String card4) { this.card4 = card4; }
-
-    public String getCard5() { return card5; }
-    public void setCard5(String card5) { this.card5 = card5; }
-
-    public String getCard6() { return card6; }
-    public void setCard6(String card6) { this.card6 = card6; }
-
-    public String getAddr1() { return addr1; }
-    public void setAddr1(String addr1) { this.addr1 = addr1; }
-
-    public String getAddr2() { return addr2; }
-    public void setAddr2(String addr2) { this.addr2 = addr2; }
-
-    public Double getDist1() { return dist1; }
-    public void setDist1(Double dist1) { this.dist1 = dist1; }
-
-    public Double getDist2() { return dist2; }
-    public void setDist2(Double dist2) { this.dist2 = dist2; }
-
-    public String getPEmaildomain() { return pEmaildomain; }
-    public void setPEmaildomain(String pEmaildomain) { this.pEmaildomain = pEmaildomain; }
-
-    public String getREmaildomain() { return rEmaildomain; }
-    public void setREmaildomain(String rEmaildomain) { this.rEmaildomain = rEmaildomain; }
-
-    public Map<String, Object> getCFields() { return cFields; }
-    public void setCFields(Map<String, Object> cFields) { this.cFields = cFields; }
-
-    public Map<String, Object> getDFields() { return dFields; }
-    public void setDFields(Map<String, Object> dFields) { this.dFields = dFields; }
-
-    public Map<String, String> getMFields() { return mFields; }
-    public void setMFields(Map<String, String> mFields) { this.mFields = mFields; }
+    public String getCustomerType() { return customerType; }
+    public void setCustomerType(String customerType) { this.customerType = customerType; }
 
     public Integer getIsFraud() { return isFraud; }
     public void setIsFraud(Integer isFraud) { this.isFraud = isFraud; }
 
-    public Instant getImportedAt() { return importedAt; }
-    public void setImportedAt(Instant importedAt) { this.importedAt = importedAt; }
+    public Double getTransactionAmount() { return transactionAmount; }
+    public void setTransactionAmount(Double transactionAmount) { this.transactionAmount = transactionAmount; }
+
+    public String getTransactionAmountBin() { return transactionAmountBin; }
+    public void setTransactionAmountBin(String transactionAmountBin) { this.transactionAmountBin = transactionAmountBin; }
+
+    public Double getAvgAmountDeviationSigma() { return avgAmountDeviationSigma; }
+    public void setAvgAmountDeviationSigma(Double avgAmountDeviationSigma) { this.avgAmountDeviationSigma = avgAmountDeviationSigma; }
+
+    public Instant getTimestamp() { return timestamp; }
+    public void setTimestamp(Instant timestamp) { this.timestamp = timestamp; }
+
+    // ── Compatibilité avec l'ancien code (alias) ──────────────────────────────
+
+    /** Alias pour la compatibilité avec TransactionMapper / DemoDataGenerator */
+    public Double getTransactionAmt() { return transactionAmount; }
+    public void setTransactionAmt(Double v) { this.transactionAmount = v; }
+
+    public Long getTransactionDT() {
+        return timestamp != null ? timestamp.getEpochSecond() : null;
+    }
+
+    public String getProductCD() { return transactionAmountBin; }
+    public String getCard4() { return customerType; }
+    public String getCard6() { return segment; }
+    public String getPEmaildomain() { return null; }
+    public String getREmaildomain() { return null; }
+    public Instant getImportedAt() { return timestamp; }
+    public void setImportedAt(Instant v) { this.timestamp = v; }
 }

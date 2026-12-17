@@ -12,7 +12,8 @@ import {
 } from '@mui/material';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import TableChartIcon from '@mui/icons-material/TableChart';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import PsychologyIcon from '@mui/icons-material/Psychology';
+import HistoryIcon from '@mui/icons-material/History';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { COLORS } from '../../utils/constants';
 
@@ -21,7 +22,8 @@ const DRAWER_WIDTH = 240;
 const NAV_ITEMS = [
   { label: 'Dashboard', path: '/', icon: <DashboardIcon /> },
   { label: 'Transactions', path: '/transactions', icon: <TableChartIcon /> },
-  { label: 'Analyse Fraudes', path: '/fraud-analysis', icon: <WarningAmberIcon /> },
+  { label: 'Analyse Fraudes', path: '/prediction', icon: <PsychologyIcon /> },
+  { label: 'Historique', path: '/history', icon: <HistoryIcon /> },
 ];
 
 const Sidebar: React.FC = () => {

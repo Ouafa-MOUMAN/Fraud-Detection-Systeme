@@ -4,14 +4,12 @@ export interface DashboardSummary {
   legitimateCount: number;
   fraudRate: number;
   totalAmount: number;
-  recentCount: number;            // backend field name
-  recentTransactionsCount?: number; // alias for compatibility
+  recentCount: number;
   demoMode?: boolean;
 }
 
 export interface TrendData {
-  label: string;   // backend field name
-  period?: string; // alias for compatibility
+  label: string;
   count: number;
   fraudCount?: number;
 }
@@ -20,18 +18,8 @@ export interface FraudDistribution {
   fraudCount: number;
   legitimateCount: number;
   unknownCount: number;
-  avgFraudAmount?: number;
-  avgLegitimateAmount?: number;
   fraudRate: number;
-  productDistribution?: ProductDistribution[];
   demoMode?: boolean;
-}
-
-export interface ProductDistribution {
-  product: string;
-  fraudCount: number;
-  legitimateCount: number;
-  total: number;
 }
 
 export interface AmountBucket {
@@ -39,4 +27,27 @@ export interface AmountBucket {
   count: number;
   minAmount: number;
   maxAmount: number;
+}
+
+/** Stats par segment client */
+export interface SegmentStats {
+  segment: string;
+  totalCount: number;
+  fraudCount: number;
+  fraudRate: number;
+}
+
+/** Stats par tranche de montant */
+export interface AmountBinStats {
+  bin: string;
+  totalCount: number;
+  fraudCount: number;
+  fraudRate: number;
+}
+
+/** Feature importance retournée par le ML service */
+export interface FeatureImportance {
+  feature: string;
+  importance: number;
+  value?: number;
 }

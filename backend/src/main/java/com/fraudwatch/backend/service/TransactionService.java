@@ -34,7 +34,6 @@ public class TransactionService {
     @Value("${app.pagination.max-size:100}")
     private int maxPageSize;
 
-    // Cached demo-active flag: null = not yet checked
     private volatile Boolean isDemoActive = null;
 
     public TransactionService(TransactionRepository transactionRepository,
@@ -61,11 +60,8 @@ public class TransactionService {
                     })
                     .collect(Collectors.toList());
             return new PagedResponseDto<>(content,
-                    demoPage.getNumber(),
-                    demoPage.getSize(),
-                    demoPage.getTotalElements(),
-                    demoPage.getTotalPages(),
-                    true);
+                    demoPage.getNumber(), demoPage.getSize(),
+                    demoPage.getTotalElements(), demoPage.getTotalPages(), true);
         }
 
         PageRequest pageable = PageRequest.of(filter.getPage(), filter.getSize());
@@ -74,37 +70,34 @@ public class TransactionService {
                 .map(transactionMapper::toDto)
                 .collect(Collectors.toList());
         return new PagedResponseDto<>(content,
-                page.getNumber(),
-                page.getSize(),
-                page.getTotalElements(),
-                page.getTotalPages(),
-                false);
+                page.getNumber(), page.getSize(),
+                page.getTotalElements(), page.getTotalPages(), false);
     }
 
-    public TransactionDetailDto getById(Long transactionId) {
+    /** transactionId est maintenant une String (ex: "TXN_0_0000001") */
+    public TransactionDetailDto getById(String transactionId) {
         if (isDemoMode()) {
             Optional<Transaction> found = demoDataGenerator.getDemoTransactions().stream()
                     .filter(t -> transactionId.equals(t.getTransactionId()))
                     .findFirst();
             Transaction t = found.orElseThrow(() ->
-                    new ResourceNotFoundException("Transaction", transactionId));
+                    new ResourceNotFoundException("Transaction not found: " + transactionId));
             TransactionDetailDto dto = transactionMapper.toDetailDto(t);
             dto.setDemoMode(true);
             return dto;
         }
 
         Transaction t = transactionRepository.findByTransactionId(transactionId)
-                .orElseThrow(() -> new ResourceNotFoundException("Transaction", transactionId));
+                .orElseThrow(() -> new ResourceNotFoundException("Transaction not found: " + transactionId));
         return transactionMapper.toDetailDto(t);
     }
 
     public List<Transaction> getForExport(TransactionFilterDto filter) {
         if (isDemoMode()) {
-            // Apply basic filter to demo data, cap at 10,000
             return demoDataGenerator.getDemoTransactions().stream()
                     .filter(t -> {
-                        if (filter.getMinAmt() != null && (t.getTransactionAmt() == null || t.getTransactionAmt() < filter.getMinAmt())) return false;
-                        if (filter.getMaxAmt() != null && (t.getTransactionAmt() == null || t.getTransactionAmt() > filter.getMaxAmt())) return false;
+                        if (filter.getMinAmt() != null && (t.getTransactionAmount() == null || t.getTransactionAmount() < filter.getMinAmt())) return false;
+                        if (filter.getMaxAmt() != null && (t.getTransactionAmount() == null || t.getTransactionAmount() > filter.getMaxAmt())) return false;
                         if (filter.getIsFraud() != null && !filter.getIsFraud().equals(t.getIsFraud())) return false;
                         return true;
                     })
@@ -114,10 +107,6 @@ public class TransactionService {
         return transactionRepository.findForExport(filter);
     }
 
-    /**
-     * Checks whether demo mode is active (collection empty + demo enabled).
-     * Result is cached after the first call.
-     */
     public boolean isDemoMode() {
         if (isDemoActive == null) {
             synchronized (this) {
@@ -138,26 +127,18 @@ public class TransactionService {
         return isDemoActive;
     }
 
-    /**
-     * Resets the cached demo-active flag (useful when data is imported).
-     */
     public void resetDemoCache() {
         isDemoActive = null;
     }
 
     private void validateFilter(TransactionFilterDto filter) {
-        if (filter.getPage() < 0) {
-            throw new InvalidFilterException("Page index must be >= 0");
-        }
-        if (filter.getSize() < 1 || filter.getSize() > maxPageSize) {
+        if (filter.getPage() < 0) throw new InvalidFilterException("Page index must be >= 0");
+        if (filter.getSize() < 1 || filter.getSize() > maxPageSize)
             throw new InvalidFilterException("Page size must be between 1 and " + maxPageSize);
-        }
-        if (filter.getMinAmt() != null && filter.getMinAmt() < 0) {
+        if (filter.getMinAmt() != null && filter.getMinAmt() < 0)
             throw new InvalidFilterException("minAmt must be >= 0");
-        }
         if (filter.getMaxAmt() != null && filter.getMinAmt() != null
-                && filter.getMaxAmt() < filter.getMinAmt()) {
+                && filter.getMaxAmt() < filter.getMinAmt())
             throw new InvalidFilterException("maxAmt must be >= minAmt");
-        }
     }
 }

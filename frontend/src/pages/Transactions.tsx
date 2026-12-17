@@ -1,25 +1,9 @@
 import React, { useState } from 'react';
 import {
-  Box,
-  Card,
-  CardContent,
-  TextField,
-  Select,
-  MenuItem,
-  FormControl,
-  InputLabel,
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TablePagination,
-  TableSortLabel,
-  Chip,
-  Skeleton,
-  Typography,
+  Box, Card, CardContent, TextField, Select, MenuItem,
+  FormControl, InputLabel, Button, Table, TableBody,
+  TableCell, TableContainer, TableHead, TableRow,
+  TablePagination, TableSortLabel, Chip, Skeleton, Typography,
 } from '@mui/material';
 import FilterListOffIcon from '@mui/icons-material/FilterListOff';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
@@ -28,7 +12,7 @@ import { useTransactions } from '../hooks/useTransactions';
 import { exportCsv } from '../api/transactionApi';
 import ErrorAlert from '../components/common/ErrorAlert';
 import EmptyState from '../components/common/EmptyState';
-import { formatAmount, formatDate } from '../utils/formatters';
+import { formatAmount } from '../utils/formatters';
 import { FRAUD_FILTER_OPTIONS, PAGE_SIZE_OPTIONS } from '../utils/constants';
 import type { TransactionFilter } from '../types/transaction';
 
@@ -43,8 +27,6 @@ const Transactions: React.FC = () => {
     minAmount: '',
     maxAmount: '',
     isFraud: '',
-    startDate: '',
-    endDate: '',
   });
 
   const handleSearch = () => {
@@ -53,13 +35,11 @@ const Transactions: React.FC = () => {
     if (localFilter.minAmount) partial.minAmount = Number(localFilter.minAmount);
     if (localFilter.maxAmount) partial.maxAmount = Number(localFilter.maxAmount);
     partial.isFraud = localFilter.isFraud;
-    if (localFilter.startDate) partial.startDate = localFilter.startDate;
-    if (localFilter.endDate) partial.endDate = localFilter.endDate;
     setFilter(partial);
   };
 
   const handleReset = () => {
-    setLocalFilter({ transactionId: '', minAmount: '', maxAmount: '', isFraud: '', startDate: '', endDate: '' });
+    setLocalFilter({ transactionId: '', minAmount: '', maxAmount: '', isFraud: '' });
     resetFilters();
   };
 
@@ -73,20 +53,21 @@ const Transactions: React.FC = () => {
       const blob = await exportCsv(filter);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = 'transactions.csv';
-      a.click();
+      a.href = url; a.download = 'transactions.csv'; a.click();
       URL.revokeObjectURL(url);
-    } catch {
-      // ignore
-    }
+    } catch { /* ignore */ }
   };
 
   const sortDir = (filter.sortDir ?? 'desc') as SortDir;
 
+  const formatTimestamp = (ts: string | undefined) => {
+    if (!ts) return '—';
+    return new Date(ts).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  };
+
   return (
     <Box>
-      {/* Filter panel */}
+      {/* Filtres */}
       <Card elevation={0} sx={{ border: '1px solid #E5E7EB', borderRadius: 2, mb: 3 }}>
         <CardContent>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
@@ -94,74 +75,39 @@ const Transactions: React.FC = () => {
               label="ID Transaction"
               size="small"
               value={localFilter.transactionId}
-              onChange={(e) => setLocalFilter((p) => ({ ...p, transactionId: e.target.value }))}
-              sx={{ minWidth: 160 }}
+              onChange={e => setLocalFilter(p => ({ ...p, transactionId: e.target.value }))}
+              sx={{ minWidth: 180 }}
             />
             <TextField
-              label="Montant min ($)"
+              label="Montant min"
               size="small"
               type="number"
               value={localFilter.minAmount}
-              onChange={(e) => setLocalFilter((p) => ({ ...p, minAmount: e.target.value }))}
-              sx={{ minWidth: 130 }}
+              onChange={e => setLocalFilter(p => ({ ...p, minAmount: e.target.value }))}
+              sx={{ minWidth: 120 }}
             />
             <TextField
-              label="Montant max ($)"
+              label="Montant max"
               size="small"
               type="number"
               value={localFilter.maxAmount}
-              onChange={(e) => setLocalFilter((p) => ({ ...p, maxAmount: e.target.value }))}
-              sx={{ minWidth: 130 }}
+              onChange={e => setLocalFilter(p => ({ ...p, maxAmount: e.target.value }))}
+              sx={{ minWidth: 120 }}
             />
-            <FormControl size="small" sx={{ minWidth: 150 }}>
-              <InputLabel>Statut fraude</InputLabel>
-              <Select
-                value={localFilter.isFraud}
-                label="Statut fraude"
-                onChange={(e) => setLocalFilter((p) => ({ ...p, isFraud: e.target.value }))}
-              >
-                {FRAUD_FILTER_OPTIONS.map((opt) => (
-                  <MenuItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </MenuItem>
+            <FormControl size="small" sx={{ minWidth: 140 }}>
+              <InputLabel>Statut</InputLabel>
+              <Select value={localFilter.isFraud} label="Statut"
+                onChange={e => setLocalFilter(p => ({ ...p, isFraud: e.target.value }))}>
+                {FRAUD_FILTER_OPTIONS.map(opt => (
+                  <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
                 ))}
               </Select>
             </FormControl>
-            <TextField
-              label="Date début"
-              size="small"
-              type="date"
-              value={localFilter.startDate}
-              onChange={(e) => setLocalFilter((p) => ({ ...p, startDate: e.target.value }))}
-              slotProps={{ inputLabel: { shrink: true } }}
-              sx={{ minWidth: 160 }}
-            />
-            <TextField
-              label="Date fin"
-              size="small"
-              type="date"
-              value={localFilter.endDate}
-              onChange={(e) => setLocalFilter((p) => ({ ...p, endDate: e.target.value }))}
-              slotProps={{ inputLabel: { shrink: true } }}
-              sx={{ minWidth: 160 }}
-            />
-            <Button variant="contained" onClick={handleSearch} sx={{ minWidth: 100 }}>
-              Filtrer
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<FilterListOffIcon />}
-              onClick={handleReset}
-              sx={{ minWidth: 140 }}
-            >
+            <Button variant="contained" onClick={handleSearch}>Filtrer</Button>
+            <Button variant="outlined" startIcon={<FilterListOffIcon />} onClick={handleReset}>
               Réinitialiser
             </Button>
-            <Button
-              variant="outlined"
-              startIcon={<FileDownloadIcon />}
-              onClick={() => void handleExport()}
-              sx={{ minWidth: 140 }}
-            >
+            <Button variant="outlined" startIcon={<FileDownloadIcon />} onClick={() => void handleExport()}>
               Export CSV
             </Button>
           </Box>
@@ -177,34 +123,29 @@ const Transactions: React.FC = () => {
             <TableHead>
               <TableRow sx={{ backgroundColor: '#F9FAFB' }}>
                 <TableCell>
-                  <TableSortLabel
-                    active={filter.sortBy === 'transactionId'}
+                  <TableSortLabel active={filter.sortBy === 'transactionId'}
                     direction={filter.sortBy === 'transactionId' ? sortDir : 'asc'}
-                    onClick={() => handleSort('transactionId')}
-                  >
+                    onClick={() => handleSort('transactionId')}>
                     ID Transaction
                   </TableSortLabel>
                 </TableCell>
+                <TableCell>Client</TableCell>
                 <TableCell>
-                  <TableSortLabel
-                    active={filter.sortBy === 'transactionAmt'}
+                  <TableSortLabel active={filter.sortBy === 'transactionAmt'}
                     direction={filter.sortBy === 'transactionAmt' ? sortDir : 'asc'}
-                    onClick={() => handleSort('transactionAmt')}
-                  >
+                    onClick={() => handleSort('transactionAmt')}>
                     Montant
                   </TableSortLabel>
                 </TableCell>
+                <TableCell>Tranche</TableCell>
                 <TableCell>
-                  <TableSortLabel
-                    active={filter.sortBy === 'transactionDT'}
+                  <TableSortLabel active={filter.sortBy === 'transactionDT'}
                     direction={filter.sortBy === 'transactionDT' ? sortDir : 'asc'}
-                    onClick={() => handleSort('transactionDT')}
-                  >
+                    onClick={() => handleSort('transactionDT')}>
                     Date
                   </TableSortLabel>
                 </TableCell>
-                <TableCell>Produit</TableCell>
-                <TableCell>Carte</TableCell>
+                <TableCell>Segment</TableCell>
                 <TableCell>Statut</TableCell>
               </TableRow>
             </TableHead>
@@ -212,32 +153,29 @@ const Transactions: React.FC = () => {
               {loading ? (
                 [...Array(10)].map((_, i) => (
                   <TableRow key={i}>
-                    {[...Array(6)].map((__, j) => (
-                      <TableCell key={j}>
-                        <Skeleton />
-                      </TableCell>
-                    ))}
+                    {[...Array(7)].map((__, j) => <TableCell key={j}><Skeleton /></TableCell>)}
                   </TableRow>
                 ))
               ) : transactions.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6}>
-                    <EmptyState />
-                  </TableCell>
+                  <TableCell colSpan={7}><EmptyState /></TableCell>
                 </TableRow>
               ) : (
-                transactions.map((tx) => (
-                  <TableRow
-                    key={tx.transactionId}
-                    hover
-                    sx={{ cursor: 'pointer' }}
-                    onClick={() => navigate(`/transactions/${tx.transactionId}`)}
-                  >
-                    <TableCell>{tx.transactionId}</TableCell>
-                    <TableCell>{formatAmount(tx.transactionAmt)}</TableCell>
-                    <TableCell>{formatDate(tx.transactionDT)}</TableCell>
-                    <TableCell>{tx.productCD}</TableCell>
-                    <TableCell>{tx.card4 ?? '—'}</TableCell>
+                transactions.map(tx => (
+                  <TableRow key={tx.transactionId} hover sx={{ cursor: 'pointer' }}
+                    onClick={() => navigate(`/transactions/${tx.transactionId}`)}>
+                    <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
+                      {tx.transactionId}
+                    </TableCell>
+                    <TableCell sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
+                      {tx.customerId}
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>{formatAmount(tx.transactionAmt)}</TableCell>
+                    <TableCell>
+                      <Chip label={tx.transactionAmountBin} size="small" variant="outlined" />
+                    </TableCell>
+                    <TableCell sx={{ fontSize: '0.8rem' }}>{formatTimestamp(tx.timestamp)}</TableCell>
+                    <TableCell sx={{ fontSize: '0.8rem' }}>{tx.segment}</TableCell>
                     <TableCell>
                       {tx.isFraud === null ? (
                         <Chip label="Inconnu" size="small" sx={{ backgroundColor: '#E5E7EB' }} />
@@ -264,9 +202,9 @@ const Transactions: React.FC = () => {
             page={filter.page ?? 0}
             onPageChange={(_e, page) => setFilter({ page })}
             rowsPerPage={filter.size ?? 25}
-            onRowsPerPageChange={(e) => setFilter({ size: Number(e.target.value), page: 0 })}
+            onRowsPerPageChange={e => setFilter({ size: Number(e.target.value), page: 0 })}
             rowsPerPageOptions={[...PAGE_SIZE_OPTIONS]}
-            labelRowsPerPage="Lignes par page"
+            labelRowsPerPage="Lignes / page"
             labelDisplayedRows={({ from, to, count }) => `${from}–${to} sur ${count}`}
           />
         </Box>
